@@ -86,6 +86,13 @@ try {
               : null;
           });
           if (issue) errors.push({ route, width, issue });
+          if (route === "" || route === "home")
+            console.log(
+              route || "landing",
+              width,
+              height,
+              await tab.evaluate(() => document.documentElement.scrollHeight),
+            );
           checked++;
         }
       }
@@ -133,7 +140,33 @@ try {
       .click();
   }
   await flow.waitForURL(base + "/home/");
-  console.log("Demo flows passed");
+  await flow.goto(base + "/profile/");
+  await flow.getByRole("button", { name: "Edit profile" }).click();
+  await flow.getByLabel("Display name").fill("Ananya".repeat(6));
+  await flow
+    .getByLabel("Email", { exact: true })
+    .fill("reader".repeat(9) + "@example.com");
+  await flow.getByRole("button", { name: "Save profile" }).click();
+  for (const route of [
+    "profile",
+    "home",
+    "delivery",
+    "preview",
+    "verify",
+    "deliveries",
+  ]) {
+    await flow.goto(base + "/" + route + "/");
+    await flow.waitForSelector("h1");
+    assert.ok(
+      await flow.evaluate(
+        () =>
+          document.documentElement.scrollWidth ===
+          document.documentElement.clientWidth,
+      ),
+      route,
+    );
+  }
+  console.log("Demo flows and long profile values passed");
 } finally {
   await browser.close();
   server.close();

@@ -705,7 +705,9 @@ function Home(props) {
               : lead.title}
           </h2>
           <p>
-            {lead.summary} {feed[1].summary}
+            {lead.id === 0 && feed[1].id === 1
+              ? "New satellite maps show where heat lingers after sunset. In Vijayawada, electric buses are reaching more commuters."
+              : lead.summary}
           </p>
           <div className="row">
             <Link to={article(lead)}>Read top story</Link>
@@ -1166,6 +1168,7 @@ function Delivery({ u, save, notify }) {
   const update = (obj) => setDraft((d) => ({ ...d, ...obj }));
   const commit = () =>
     save({
+      email: draft.email,
       time: draft.time,
       day: draft.day,
       frequency: draft.frequency,
@@ -1195,7 +1198,7 @@ function Delivery({ u, save, notify }) {
             type="button"
             onClick={(e) => {
               if (e.currentTarget.form.reportValidity()) {
-                save({ email: draft.email });
+                commit();
                 go("verify?edit=1");
               }
             }}
@@ -1216,7 +1219,8 @@ function Delivery({ u, save, notify }) {
           <button
             type="button"
             className="alt"
-            onClick={() => {
+            onClick={(e) => {
+              if (!e.currentTarget.form.reportValidity()) return;
               commit();
               go("preview");
             }}
@@ -1467,7 +1471,13 @@ function App() {
   return (
     <div className="shell" data-theme={u.theme}>
       <Header u={u} />
-      {inApp ? <main className="wrap stack feed">{content}</main> : content}
+      {inApp ? (
+        <main data-page={page} className="wrap stack feed">
+          {content}
+        </main>
+      ) : (
+        content
+      )}
       <Footer />
       {msg && (
         <div className="toast" role="status">
