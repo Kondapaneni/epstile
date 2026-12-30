@@ -44,10 +44,13 @@ try {
     [375, 667],
     [390, 844],
     [430, 932],
+    [640, 360],
+    [760, 420],
     [720, 900],
     [768, 1024],
     [881, 720],
     [1024, 768],
+    [1024, 1366],
     [1280, 720],
     [1440, 900],
     [1920, 1080],
@@ -83,10 +86,21 @@ try {
             const pad = (node) =>
               node.getBoundingClientRect().left +
               parseFloat(getComputedStyle(node).paddingLeft);
+            const view = document.querySelector(".page-view");
+            const portrait = matchMedia("(orientation: portrait)").matches;
+            const expected =
+              innerWidth >= 520 && innerWidth <= 760 && !portrait
+                ? 18
+                : innerWidth <= 760 || (portrait && innerWidth <= 1024)
+                  ? Math.min(32, Math.max(16, innerWidth * 0.06))
+                  : Math.min(48, innerWidth * 0.04);
             const alignment =
               !main ||
               Math.abs(pad(main) - pad(bar)) > 1 ||
-              pad(main) > (innerWidth <= 720 ? 16 : 40) + 0.1;
+              Math.abs(pad(main) - expected) > 0.1 ||
+              Math.abs(
+                parseFloat(getComputedStyle(main).paddingRight) - expected,
+              ) > 0.1;
             if (alignment)
               return { header: pad(bar), content: main ? pad(main) : null };
             const badImg = Array.from(document.images).some(
@@ -94,8 +108,19 @@ try {
             );
             return overflow.length ||
               screen.scrollWidth > screen.clientWidth ||
+              screen.scrollHeight > innerHeight + 1 ||
+              view.scrollWidth > view.clientWidth ||
               badImg
-              ? { overflow, badImg, scroll: screen.scrollWidth }
+              ? {
+                  overflow,
+                  badImg,
+                  scroll: [
+                    screen.scrollWidth,
+                    screen.scrollHeight,
+                    view.scrollWidth,
+                    view.clientWidth,
+                  ],
+                }
               : null;
           });
           if (issue) errors.push({ route, width, issue });
@@ -104,7 +129,9 @@ try {
               route || "landing",
               width,
               height,
-              await tab.evaluate(() => document.documentElement.scrollHeight),
+              await tab
+                .locator(".page-view")
+                .evaluate((el) => [el.scrollHeight, el.clientHeight]),
             );
           checked++;
         }
@@ -113,6 +140,53 @@ try {
   );
   console.log(checked + " screen/viewport checks");
   assert.deepEqual(errors, []);
+  const moving = await browser.newPage({
+    reducedMotion: "no-preference",
+    viewport: { width: 1280, height: 720 },
+  });
+  const requests = [];
+  moving.on("request", (req) => {
+    if (req.resourceType() === "document") requests.push(req.url());
+  });
+  await moving.goto(base + "/latest/");
+  await moving.getByRole("button", { name: "Show more" }).click();
+  const pane = moving.locator(".page-view");
+  const before = await pane.evaluate((el) => {
+    el.scrollTop = 160;
+    return el.scrollTop;
+  });
+  assert.ok(before > 0);
+  const exploreLink = moving.getByRole("link", {
+    name: "Explore",
+    exact: true,
+  });
+  assert.ok((await exploreLink.boundingBox()).y >= 0);
+  await exploreLink.click();
+  await moving.waitForURL(base + "/explore/");
+  assert.equal(await pane.evaluate((el) => el.scrollTop), 0);
+  assert.equal(await exploreLink.getAttribute("aria-current"), "page");
+  await moving.evaluate(async () => {
+    await Promise.all(
+      document.getAnimations().map((a) => a.finished.catch(() => {})),
+    );
+  });
+  await moving.goBack();
+  await moving.waitForURL(base + "/latest/");
+  assert.equal(await pane.evaluate((el) => el.scrollTop), before);
+  await moving.setViewportSize({ width: 390, height: 740 });
+  const tabs = moving.getByRole("navigation", { name: "Main navigation" });
+  const mobileBar = await tabs.boundingBox();
+  await pane.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  assert.deepEqual(await tabs.boundingBox(), mobileBar);
+  assert.ok(mobileBar.y + mobileBar.height <= 740);
+  await tabs.getByRole("link", { name: "Home" }).click();
+  await moving.waitForURL(base + "/home/");
+  assert.equal(await pane.evaluate((el) => el.scrollTop), 0);
+  assert.equal(requests.length, 1);
+  await moving.close();
+  console.log("Navigation and scroll restoration passed with motion enabled");
   const flow = await ctx.newPage();
   await flow.setViewportSize({ width: 360, height: 740 });
   const documents = [];

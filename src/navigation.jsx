@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useSyncExternalStore,
 } from "react";
+import { flushSync } from "react-dom";
 import pages from "./pages.json";
 
 const Route = createContext(null);
@@ -24,15 +25,31 @@ function href(to) {
   return "/" + (route ? route + "/" : "") + (query ? "?" + query : "");
 }
 
+const viewport = () => document.querySelector(".page-view");
+
 export function go(to) {
   const url = href(to);
   if (url === currentURL()) {
-    window.scrollTo(0, 0);
+    viewport()?.scrollTo(0, 0);
     return;
   }
-  history.replaceState({ ...history.state, scrollY: window.scrollY }, "");
-  history.pushState(null, "", url);
-  window.dispatchEvent(new Event("epstile:navigate"));
+  history.replaceState(
+    { ...history.state, scrollY: viewport()?.scrollTop ?? 0 },
+    "",
+  );
+  function commit() {
+    history.pushState(null, "", url);
+    window.dispatchEvent(new Event("epstile:navigate"));
+  }
+  if (
+    !document.startViewTransition ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    commit();
+    return;
+  }
+  // Commit the new screen before the browser captures the end of the dissolve.
+  document.startViewTransition(() => flushSync(commit));
 }
 
 export function Router({ children }) {
@@ -53,7 +70,7 @@ export function Router({ children }) {
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
     }
-    window.scrollTo(0, history.state?.scrollY ?? 0);
+    viewport()?.scrollTo(0, history.state?.scrollY ?? 0);
   }, [url]);
 
   return (

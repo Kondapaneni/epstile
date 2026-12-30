@@ -19,7 +19,7 @@ Run `npm run build` and serve `dist/` as a static site. On Render use `npm ci &&
 
 ## Testing
 
-Run `npm run build`, then `CHROMIUM_PATH=/path/to/chromium npm test`. The tests serve the build locally, check every screen at eleven viewport sizes for horizontal overflow and alignment, verify in-document navigation and filter restoration, and exercise the main preview flows. They never submit details to an external service.
+Run `npm run build`, then `CHROMIUM_PATH=/path/to/chromium npm test`. The tests serve the build locally, check every screen at phone, tablet and desktop sizes for horizontal overflow and alignment, verify in-document navigation, scroll restoration and filter persistence, and exercise the main preview flows. They never submit details to an external service.
 
 ## Project structure
 

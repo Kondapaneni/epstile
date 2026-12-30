@@ -118,11 +118,11 @@ em {
   font-weight: 500;
 }
 .shell {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-  min-height: 100dvh;
-  --pad: clamp(16px, 2vw, 40px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100vh;
+  height: 100dvh;
+  --pad: min(48px, 4vw);
   background: var(--surface, #fff);
 }
 [data-theme="Mint"] {
@@ -285,10 +285,41 @@ footer .between {
 footer a {
   font-size: 0.88rem;
 }
-/* Reserve space for classic scrollbars when moving between short and long views. */
-@media (min-width: 881px) {
-  html {
-    scrollbar-gutter: stable;
+/* Keep both navigation bars in place while longer screens scroll. */
+.page-view {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior-y: contain;
+  display: flex;
+  flex-direction: column;
+  view-transition-name: screen;
+}
+.page-view > * {
+  flex-shrink: 0;
+}
+.page-view > :is(.split, .landing) {
+  flex: 1 0 auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(screen),
+  ::view-transition-old(screen),
+  ::view-transition-new(screen) {
+    animation-duration: 240ms;
+    animation-timing-function: ease-in-out;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
+@media (max-width: 760px), (max-width: 1024px) and (orientation: portrait) {
+  .shell {
+    --pad: clamp(16px, 6vw, 32px);
+  }
+}
+@media (min-width: 520px) and (max-width: 760px) and (orientation: landscape) {
+  .shell {
+    --pad: 18px;
   }
 }
 h1[tabindex="-1"]:focus {
@@ -394,7 +425,7 @@ h1[tabindex="-1"]:focus {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
-  gap: clamp(28px, 4vw, 68px);
+  column-gap: calc(2 * var(--pad));
   flex: 1;
   padding-block: 28px;
 }
@@ -698,10 +729,7 @@ input::placeholder {
   }
   .bottom {
     display: flex;
-    position: sticky;
-    bottom: 0;
     z-index: 3;
-    margin-top: auto;
     justify-content: space-evenly;
     gap: 0;
     background: #fffffff7;
@@ -713,17 +741,11 @@ input::placeholder {
     padding: 11px 9px;
     font-size: 0.87rem;
   }
-  .split {
-    gap: 5%;
-  }
   .columns {
     gap: 20px;
   }
 }
 @media (max-width: 720px) {
-  .shell {
-    --pad: clamp(12px, 3.6vw, 16px);
-  }
   .bar {
     min-height: 66px;
   }
@@ -1016,7 +1038,7 @@ input::placeholder {
   .orb img {
     height: clamp(115px, calc(100svh - 550px), 170px);
   }
-  .landing + footer .between {
+  .shell:has(.landing) footer .between {
     min-height: 46px;
   }
 }
@@ -1042,7 +1064,7 @@ input::placeholder {
   .steps {
     margin-top: 8px;
   }
-  .landing + footer .between {
+  .shell:has(.landing) footer .between {
     min-height: 44px;
   }
 }
@@ -1104,5 +1126,55 @@ input::placeholder {
   }
   .feed[data-page="home"] .storyBody h3 {
     font-size: 0.94rem;
+  }
+}
+
+/* Limit the form column without constraining news and article pages. */
+.split:not(.setup) > form {
+  width: min(100%, 392px);
+  justify-self: center;
+}
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1025px) {
+  .split:not(.setup) {
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+  }
+}
+@media (max-width: 760px), (max-width: 1024px) and (orientation: portrait) {
+  .split:not(.setup) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 14px;
+    padding-block: 22px 18px;
+    align-content: center;
+  }
+}
+@media (min-width: 721px) and (max-width: 1024px) and (orientation: portrait) {
+  .split:not(.setup) .poster {
+    height: clamp(170px, 25dvh, 300px);
+  }
+}
+@media (max-height: 740px) {
+  .split:not(.setup) {
+    padding-block: 16px 12px;
+    row-gap: 12px;
+  }
+  .split:not(.setup) form {
+    gap: 12px;
+  }
+}
+@media (max-height: 540px) {
+  .split:not(.setup) {
+    padding-block: 10px 8px;
+    row-gap: 8px;
+  }
+  .split:not(.setup) form {
+    gap: 8px;
+  }
+}
+@media (min-width: 520px) and (max-width: 760px) and (orientation: landscape) {
+  .split:not(.setup) {
+    grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+  }
+  .split:not(.setup) .poster {
+    height: min(65dvh, 390px);
   }
 }

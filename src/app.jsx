@@ -69,14 +69,29 @@ function Header({ u }) {
           <>
             <nav className="desktop">
               {nav.map(([p, l]) => (
-                <Link key={p} kind={active(p) ? "chosen" : ""} to={p}>
+                <Link
+                  key={p}
+                  aria-current={active(p) ? "page" : undefined}
+                  kind={active(p) ? "chosen" : ""}
+                  to={p}
+                >
                   {l}
                 </Link>
               ))}
             </nav>
             <nav className="small">
-              <Link to="activity">Agent</Link>
-              <Link to="notifications">Alerts</Link>
+              <Link
+                to="activity"
+                aria-current={active("activity") ? "page" : undefined}
+              >
+                Agent
+              </Link>
+              <Link
+                to="notifications"
+                aria-current={active("notifications") ? "page" : undefined}
+              >
+                Alerts
+              </Link>
             </nav>
             <Avatar u={u} />
           </>
@@ -113,7 +128,12 @@ function Footer() {
   return inApp ? (
     <nav className="bottom" aria-label="Main navigation">
       {[...nav.slice(0, 4), ["profile", "Profile"]].map(([p, l]) => (
-        <Link key={p} to={p} kind={active(p) ? "chosen" : ""}>
+        <Link
+          key={p}
+          to={p}
+          aria-current={active(p) ? "page" : undefined}
+          kind={active(p) ? "chosen" : ""}
+        >
           {l}
         </Link>
       ))}
@@ -1467,13 +1487,15 @@ function App() {
   return (
     <div className="shell" data-theme={u.theme}>
       <Header u={u} />
-      {inApp ? (
-        <main data-page={page} className="wrap stack feed">
-          {content}
-        </main>
-      ) : (
-        content
-      )}
+      <div className="page-view">
+        {inApp ? (
+          <main data-page={page} className="wrap stack feed">
+            {content}
+          </main>
+        ) : (
+          content
+        )}
+      </div>
       <Footer />
       {msg && (
         <div className="toast" role="status">
