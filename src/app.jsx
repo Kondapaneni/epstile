@@ -10,7 +10,6 @@ import {
   ArrowRight,
   Eye,
   EyeOff,
-  ArrowLeft,
   ExternalLink,
   BookmarkCheck,
 } from "lucide-react";
@@ -28,27 +27,13 @@ import {
   dateLabel,
 } from "./data.js";
 
-const path = location.pathname.replace(/^\/+|\/+$/g, "");
-const page = Object.hasOwn(pages, path) ? path : "404";
-const params = new URLSearchParams(location.search);
+import { Router, Link, go, useRoute } from "./navigation.jsx";
 const img = (k) => "/art/" + k + ".webp";
-const href = (p) => {
-  const [r, q] = p.split("?");
-  return "/" + (r ? r + "/" : "") + (q ? "?" + q : "");
-};
-const go = (p) => location.assign(href(p));
 const auth = ["login", "register", "forgot", "reset", "verify"];
 const setup = ["topics", "interests", "location", "preferences"];
-const inApp = ![
-  "",
-  "404",
-  "terms",
-  "privacy",
-  "pages",
-  ...auth,
-  ...setup,
-].includes(page);
-const editing = params.get("edit") === "1";
+const isAppPage = (page) =>
+  !["", "404", "terms", "privacy", "pages", ...auth, ...setup].includes(page);
+
 const nav = [
   ["home", "Home"],
   ["latest", "Latest"],
@@ -57,17 +42,6 @@ const nav = [
   ["activity", "Agent activity"],
   ["notifications", "Notifications"],
 ];
-const active = (p) =>
-  p === page ||
-  (p === "profile" &&
-    ["delivery", "preview", "deliveries", "history"].includes(page));
-function Link({ to, children, kind = "", ...props }) {
-  return (
-    <a href={href(to)} className={kind} {...props}>
-      {children || pages[to]}
-    </a>
-  );
-}
 function Avatar({ u }) {
   return (
     <Link to="profile" kind="avatar" aria-label="Open profile">
@@ -82,6 +56,8 @@ function Avatar({ u }) {
   );
 }
 function Header({ u }) {
+  const { page, active, editing } = useRoute();
+  const inApp = isAppPage(page);
   const login = page === "login";
   return (
     <header>
@@ -132,6 +108,8 @@ function Header({ u }) {
   );
 }
 function Footer() {
+  const { page, active } = useRoute();
+  const inApp = isAppPage(page);
   return inApp ? (
     <nav className="bottom" aria-label="Main navigation">
       {[...nav.slice(0, 4), ["profile", "Profile"]].map(([p, l]) => (
@@ -278,6 +256,7 @@ const illustrations = {
   preferences: ["solar", "04 / Delivery", "Your morning, your way."],
 };
 function Split({ children }) {
+  const { page } = useRoute();
   const [art, tag, copy] = illustrations[page];
   return (
     <main className={"wrap split " + (setup.includes(page) ? "setup" : "")}>
@@ -293,6 +272,7 @@ function Split({ children }) {
   );
 }
 function Access({ u, save, notify }) {
+  const { page, editing } = useRoute();
   const [error, set] = useState("");
   const [title, sub, action, next] = {
     login: [
@@ -485,6 +465,7 @@ function Schedule({ u, save }) {
   );
 }
 function Setup({ u, save }) {
+  const { page, editing } = useRoute();
   const [tag, set] = useState(""),
     i = setup.indexOf(page);
   const [title, sub] = [
@@ -731,13 +712,19 @@ function Home(props) {
   );
 }
 function Feed(props) {
+  const { page, params } = useRoute();
   const { u } = props,
     saved = page === "saved",
     explore = page === "explore";
-  const [q, set] = useState(params.get("q") || ""),
-    [filter, pick] = useState("All"),
-    [limit, more] = useState(3),
+  // Restore search, category and pagination when returning from an article.
+  const previous = history.state?.feed;
+  const [q, set] = useState(previous?.q ?? params.get("q") ?? ""),
+    [filter, pick] = useState(previous?.filter ?? "All"),
+    [limit, more] = useState(previous?.limit ?? 3),
     [tick, refresh] = useState(0);
+  useEffect(() => {
+    history.replaceState({ ...history.state, feed: { q, filter, limit } }, "");
+  }, [q, filter, limit]);
   useEffect(() => {
     if (page !== "latest") return;
     let id = setInterval(() => refresh((x) => x + 1), 60000);
@@ -853,6 +840,7 @@ function Feed(props) {
   );
 }
 function Article(props) {
+  const { params } = useRoute();
   const { u, save, notify } = props,
     s = stories[Number(params.get("id") || 0)];
   useEffect(() => {
@@ -1063,7 +1051,7 @@ function Notifications({ u, save }) {
     </>
   );
 }
-function Profile({ u, save, notify }) {
+function Profile({ u, save, notify, logout }) {
   const [open, set] = useState(false);
   return (
     <>
@@ -1154,7 +1142,7 @@ function Profile({ u, save, notify }) {
             try {
               localStorage.removeItem("epstile-demo");
             } catch {}
-            go("");
+            logout();
           }}
         >
           Log out
@@ -1338,6 +1326,7 @@ function History(props) {
   );
 }
 function Policy() {
+  const { page } = useRoute();
   const privacy = page === "privacy";
   const lines = privacy
     ? [
@@ -1437,6 +1426,8 @@ const views = {
   404: Missing,
 };
 function App() {
+  const { page, url } = useRoute();
+  const inApp = isAppPage(page);
   const [u, set] = useState(() => {
     try {
       return {
@@ -1467,7 +1458,12 @@ function App() {
     : setup.includes(page)
       ? Setup
       : views[page] || Missing;
-  const content = <Screen {...{ u, save, notify }} />;
+  function logout() {
+    set(defaults);
+    notify("");
+    go("");
+  }
+  const content = <Screen key={url} {...{ u, save, notify, logout }} />;
   return (
     <div className="shell" data-theme={u.theme}>
       <Header u={u} />
@@ -1487,4 +1483,8 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(
+  <Router>
+    <App />
+  </Router>,
+);

@@ -19,12 +19,13 @@ Run `npm run build` and serve `dist/` as a static site. On Render use `npm ci &&
 
 ## Testing
 
-Run `npm run build`, then `CHROMIUM_PATH=/path/to/chromium npm test`. The tests serve the build locally, check every screen at nine viewport sizes for horizontal overflow, and exercise the main preview flows. They never submit details to an external service.
+Run `npm run build`, then `CHROMIUM_PATH=/path/to/chromium npm test`. The tests serve the build locally, check every screen at eleven viewport sizes for horizontal overflow and alignment, verify in-document navigation and filter restoration, and exercise the main preview flows. They never submit details to an external service.
 
 ## Project structure
 
 - `src/pages.json` maps routes to page titles.
-- `src/app.jsx` contains the navigation, UI and state transitions.
+- `src/app.jsx` contains the screens and local demo state.
+- `src/navigation.jsx` handles in-app links and browser history. Direct loads still use the generated static pages.
 - `src/data.js` holds sample stories, topics, defaults and local ranking.
 - `src/style.css` holds responsive layouts and the light theme.
 - `public/art` contains optimized EPSTILE illustrations. DM Sans and Newsreader are bundled locally with their font licenses.

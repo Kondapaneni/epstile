@@ -122,7 +122,7 @@ em {
   flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
-  --pad: clamp(24px, 4.6vw, 76px);
+  --pad: clamp(16px, 2vw, 40px);
   background: var(--surface, #fff);
 }
 [data-theme="Mint"] {
@@ -136,7 +136,6 @@ em {
 }
 .wrap {
   width: 100%;
-  max-width: 1320px;
   margin-inline: auto;
   padding-inline: var(--pad);
 }
@@ -286,19 +285,19 @@ footer .between {
 footer a {
   font-size: 0.88rem;
 }
-main,
-.narrow {
-  animation: appear 0.4s ease both;
+/* Reserve space for classic scrollbars when moving between short and long views. */
+@media (min-width: 881px) {
+  html {
+    scrollbar-gutter: stable;
+  }
 }
-@keyframes appear {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+h1[tabindex="-1"]:focus {
+  outline: none;
+}
+.article p,
+.narrow p,
+.panel p {
+  max-inline-size: 78ch;
 }
 .stack {
   display: flex;
@@ -395,8 +394,7 @@ main,
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
-  gap: 8%;
-  max-width: 1160px;
+  gap: clamp(28px, 4vw, 68px);
   flex: 1;
   padding-block: 28px;
 }
@@ -522,12 +520,10 @@ input::placeholder {
 }
 .narrow,
 .feed {
-  max-width: 1140px;
   padding-block: clamp(24px, 4vh, 52px);
   gap: 20px;
 }
 .narrow {
-  max-width: 850px;
   margin-block: auto;
 }
 .lost {
@@ -726,10 +722,7 @@ input::placeholder {
 }
 @media (max-width: 720px) {
   .shell {
-    --pad: clamp(16px, 5vw, 26px);
-  }
-  .wrap {
-    max-width: 570px;
+    --pad: clamp(12px, 3.6vw, 16px);
   }
   .bar {
     min-height: 66px;

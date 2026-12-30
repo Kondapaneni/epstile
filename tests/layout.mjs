@@ -48,7 +48,9 @@ try {
     [768, 1024],
     [881, 720],
     [1024, 768],
+    [1280, 720],
     [1440, 900],
+    [1920, 1080],
   ];
   const routes = Object.keys(pages);
   let checked = 0;
@@ -76,6 +78,17 @@ try {
                 );
               })
               .map((n) => n.outerHTML.slice(0, 64));
+            const bar = document.querySelector(".bar");
+            const main = document.querySelector("main.wrap, section.narrow");
+            const pad = (node) =>
+              node.getBoundingClientRect().left +
+              parseFloat(getComputedStyle(node).paddingLeft);
+            const alignment =
+              !main ||
+              Math.abs(pad(main) - pad(bar)) > 1 ||
+              pad(main) > (innerWidth <= 720 ? 16 : 40) + 0.1;
+            if (alignment)
+              return { header: pad(bar), content: main ? pad(main) : null };
             const badImg = Array.from(document.images).some(
               (n) => !n.naturalWidth,
             );
@@ -102,6 +115,10 @@ try {
   assert.deepEqual(errors, []);
   const flow = await ctx.newPage();
   await flow.setViewportSize({ width: 360, height: 740 });
+  const documents = [];
+  flow.on("request", (req) => {
+    if (req.resourceType() === "document") documents.push(req.url());
+  });
   await flow.goto(base + "/login/");
   await flow.getByLabel("Username or email").fill("demo");
   await flow.locator("input[type=password]").fill("example-demo");
@@ -110,18 +127,59 @@ try {
   await flow.getByText("Read top story").click();
   await flow.waitForURL(/article/);
   await flow.getByRole("button", { name: "Remove bookmark" }).click();
-  await flow.goto(base + "/saved/");
+  await flow.getByRole("link", { name: "Saved", exact: true }).click();
+  await flow.waitForURL(base + "/saved/");
+  assert.equal(
+    documents.length,
+    1,
+    "Login, reading and saving should share a document",
+  );
   assert.equal(
     await flow
       .getByText("A new satellite maps heat across Indian cities")
       .count(),
     0,
   );
-  await flow.goto(base + "/explore/");
+  await flow.getByRole("link", { name: "Explore", exact: true }).click();
   await flow.getByRole("searchbox").fill("Vijayawada");
   await flow
     .getByText("Vijayawada adds electric buses on three routes")
     .waitFor();
+  await flow
+    .getByText("Vijayawada adds electric buses on three routes")
+    .click();
+  await flow.waitForURL(base + "/article/?id=1");
+  await flow.goBack();
+  await flow.waitForURL(base + "/explore/");
+  assert.equal(await flow.getByRole("searchbox").inputValue(), "Vijayawada");
+  await flow.goForward();
+  await flow.waitForURL(base + "/article/?id=1");
+  await flow.locator("aside .item").first().click();
+  await flow.waitForURL(
+    (url) => url.pathname === "/article/" && url.search !== "?id=1",
+  );
+  await flow.setViewportSize({ width: 1280, height: 720 });
+  await flow.getByRole("link", { name: "Latest", exact: true }).click();
+  await flow.waitForURL(base + "/latest/");
+  assert.equal(await flow.title(), "Latest news · EPSTILE");
+  await flow.getByRole("button", { name: "Science", exact: true }).click();
+  await flow
+    .getByText("A new satellite maps heat across Indian cities")
+    .click();
+  await flow.goBack();
+  assert.equal(
+    await flow
+      .getByRole("button", { name: "Science", exact: true })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  assert.equal(
+    documents.length,
+    1,
+    "Browser history and section links must stay in the document",
+  );
+  console.log("Single-document navigation and filter restoration passed");
+  await flow.setViewportSize({ width: 360, height: 740 });
   await flow.goto(base + "/register/");
   await flow.getByLabel("Username").fill("Demo");
   await flow.getByLabel("Email address").fill("reader@example.com");
@@ -140,6 +198,11 @@ try {
       .click();
   }
   await flow.waitForURL(base + "/home/");
+  assert.equal(
+    documents.length,
+    2,
+    "Onboarding should not request a new document",
+  );
   await flow.goto(base + "/profile/");
   await flow.getByRole("button", { name: "Edit profile" }).click();
   await flow.getByLabel("Display name").fill("Ananya".repeat(6));
@@ -160,7 +223,7 @@ try {
     assert.ok(
       await flow.evaluate(
         () =>
-          document.documentElement.scrollWidth ===
+          document.documentElement.scrollWidth <=
           document.documentElement.clientWidth,
       ),
       route,
